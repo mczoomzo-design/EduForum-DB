@@ -2,7 +2,7 @@
  * ตั้งค่า URL ของ Apps Script Web App ที่นี่ (หลัง deploy แล้ว)
  * ตัวอย่าง: https://script.google.com/macros/s/AKfycbxxxxxxxxxxxxxxxxxxxxxxx/exec
  */
-const API_URL = 'https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxxIR_bczGXrN85JPymo6R9dT4yrH4K_V98r7yp_FzD_D2U-S3ZhWO7S0z9xQPY_pA/exec';
 
 const Api = {
   token() {
