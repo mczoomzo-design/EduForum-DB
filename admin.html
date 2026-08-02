@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>EduForum - แผงควบคุมผู้ดูแลระบบ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet"/>
+<script src="assets/js/tailwind-config.js"></script>
+<link rel="stylesheet" href="assets/css/style.css"/>
+</head>
+<body class="text-on-surface">
+
+<header class="bg-primary text-on-primary sticky top-0 z-20">
+  <div class="max-w-[1120px] mx-auto flex items-center gap-4 px-5 py-3">
+    <a href="index.html" class="font-bold text-xl">EduForum</a>
+    <span class="text-sm opacity-80">แผงควบคุมผู้ดูแลระบบ</span>
+    <div class="flex-1"></div>
+    <a href="index.html" class="text-sm underline">กลับหน้าเว็บ</a>
+  </div>
+</header>
+
+<main id="app" class="max-w-[1120px] mx-auto px-5 py-6">
+  <div id="deniedState" class="hidden text-center py-20">
+    <p class="text-error font-semibold">คุณไม่มีสิทธิ์เข้าถึงหน้านี้ กรุณาเข้าสู่ระบบด้วยบัญชีผู้ดูแลระบบ</p>
+    <a href="login.html" class="btn-primary inline-block mt-4">เข้าสู่ระบบ</a>
+  </div>
+
+  <div id="adminWrap" class="hidden">
+    <h1 class="text-2xl font-bold text-primary mb-6">ภาพรวมระบบประจำวัน</h1>
+
+    <div id="statsRow" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8"></div>
+
+    <h2 class="text-lg font-bold text-on-surface mb-3">รายการโพสต์ที่ถูกรายงาน (Review Queue)</h2>
+    <div id="reportsList" class="flex flex-col gap-3 mb-8"></div>
+
+    <h2 class="text-lg font-bold text-on-surface mb-3">จัดการผู้ใช้งาน</h2>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm thread-card">
+        <thead class="bg-surface-container text-left">
+          <tr>
+            <th class="p-3">ชื่อผู้ใช้</th><th class="p-3">ชื่อที่แสดง</th><th class="p-3">บทบาท</th><th class="p-3">สถานะ</th><th class="p-3"></th>
+          </tr>
+        </thead>
+        <tbody id="usersTable"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script src="assets/js/api.js"></script>
+<script>
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+function statCard(label, value) {
+  return `<div class="thread-card p-4 text-center">
+    <div class="text-2xl font-bold text-primary">${value}</div>
+    <div class="text-xs text-outline mt-1">${label}</div>
+  </div>`;
+}
+
+function reportRow(r) {
+  return `<div class="thread-card p-4 flex flex-col md:flex-row md:items-center gap-2 justify-between">
+    <div>
+      <div class="text-xs text-outline">${r.targetType === 'thread' ? 'กระทู้' : 'ความคิดเห็น'} • รายงานโดย ${escapeHtml(r.reporterName)} • ${timeAgo(r.createdAt)}</div>
+      <div class="text-sm font-medium mt-1">เหตุผล: ${escapeHtml(r.reason)}</div>
+      <a href="thread.html?id=${r.threadId}" class="text-xs text-secondary underline">ดูกระทู้ที่เกี่ยวข้อง</a>
+    </div>
+    <div class="flex gap-2 shrink-0">
+      <button data-hide="${r.targetType}|${r.targetId}" class="btn-secondary text-xs">ซ่อน</button>
+      <button data-delete="${r.targetType}|${r.targetId}" class="text-xs px-3 py-2 rounded-md bg-error text-on-error">ลบ</button>
+      <button data-resolve="${r.reportId}" class="text-xs px-3 py-2 rounded-md bg-secondary text-on-secondary">ปิดรายงาน</button>
+    </div>
+  </div>`;
+}
+
+function userRow(u) {
+  return `<tr class="border-t border-outline-variant">
+    <td class="p-3">${escapeHtml(u.username)}</td>
+    <td class="p-3">${escapeHtml(u.displayName)}</td>
+    <td class="p-3">${u.role}</td>
+    <td class="p-3">${u.status === 'banned' ? '<span class="text-error">ถูกระงับ</span>' : '<span class="text-secondary">ปกติ</span>'}</td>
+    <td class="p-3">
+      ${u.role === 'admin' ? '' : u.status === 'banned'
+        ? `<button data-unban="${u.userId}" class="text-xs underline text-secondary">ยกเลิกระงับ</button>`
+        : `<button data-ban="${u.userId}" class="text-xs underline text-error">ระงับผู้ใช้</button>`}
+    </td>
+  </tr>`;
+}
+
+async function loadAdmin() {
+  const user = Api.currentUser();
+  if (!user || user.role !== 'admin') {
+    document.getElementById('deniedState').classList.remove('hidden');
+    return;
+  }
+
+  const data = await Api.get('adminOverview', { token: Api.token() });
+  if (!data.ok) {
+    document.getElementById('deniedState').classList.remove('hidden');
+    return;
+  }
+  document.getElementById('adminWrap').classList.remove('hidden');
+
+  document.getElementById('statsRow').innerHTML = [
+    statCard('กระทู้ทั้งหมด', data.stats.totalThreads),
+    statCard('ความคิดเห็นทั้งหมด', data.stats.totalComments),
+    statCard('ผู้ใช้งานทั้งหมด', data.stats.totalUsers),
+    statCard('รายงานที่รอตรวจสอบ', data.stats.pendingReports)
+  ].join('');
+
+  document.getElementById('reportsList').innerHTML = data.reports.map(reportRow).join('') || '<p class="text-sm text-outline">ไม่มีรายงานค้างอยู่ 🎉</p>';
+  document.getElementById('usersTable').innerHTML = data.users.map(userRow).join('');
+
+  bindActions();
+}
+
+function bindActions() {
+  document.querySelectorAll('[data-hide]').forEach(btn => btn.onclick = async () => {
+    const [targetType, targetId] = btn.dataset.hide.split('|');
+    await Api.post('adminHideContent', { targetType, targetId });
+    showToast('ซ่อนเนื้อหาแล้ว');
+    loadAdmin();
+  });
+  document.querySelectorAll('[data-delete]').forEach(btn => btn.onclick = async () => {
+    if (!confirm('ยืนยันการลบถาวร?')) return;
+    const [targetType, targetId] = btn.dataset.delete.split('|');
+    await Api.post('adminDeleteContent', { targetType, targetId });
+    showToast('ลบเนื้อหาแล้ว');
+    loadAdmin();
+  });
+  document.querySelectorAll('[data-resolve]').forEach(btn => btn.onclick = async () => {
+    await Api.post('adminResolveReport', { reportId: btn.dataset.resolve, adminUsername: Api.currentUser().username });
+    showToast('ปิดรายงานแล้ว');
+    loadAdmin();
+  });
+  document.querySelectorAll('[data-ban]').forEach(btn => btn.onclick = async () => {
+    if (!confirm('ระงับผู้ใช้นี้?')) return;
+    await Api.post('adminBanUser', { userId: btn.dataset.ban });
+    loadAdmin();
+  });
+  document.querySelectorAll('[data-unban]').forEach(btn => btn.onclick = async () => {
+    await Api.post('adminUnbanUser', { userId: btn.dataset.unban });
+    loadAdmin();
+  });
+}
+
+loadAdmin();
+</script>
+</body>
+</html>

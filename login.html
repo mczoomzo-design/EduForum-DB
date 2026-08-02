@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>เข้าสู่ระบบ - EduForum</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet"/>
+<script src="assets/js/tailwind-config.js"></script>
+<link rel="stylesheet" href="assets/css/style.css"/>
+</head>
+<body class="text-on-surface">
+
+<header class="bg-primary text-on-primary">
+  <div class="max-w-[1120px] mx-auto px-5 py-3">
+    <a href="index.html" class="font-bold text-xl">EduForum</a>
+  </div>
+</header>
+
+<main class="max-w-[420px] mx-auto px-5 py-10">
+  <div class="thread-card p-6">
+    <div class="flex mb-6 border-b border-outline-variant">
+      <button id="tabLogin" class="flex-1 py-2 font-semibold text-primary border-b-2 border-primary">เข้าสู่ระบบ</button>
+      <button id="tabRegister" class="flex-1 py-2 font-semibold text-outline">สมัครสมาชิก</button>
+    </div>
+
+    <div id="loginForm">
+      <label class="block text-sm font-medium mb-1">ชื่อผู้ใช้</label>
+      <input id="loginUsername" class="w-full border border-outline-variant rounded-md p-3 mb-3 text-sm"/>
+      <label class="block text-sm font-medium mb-1">รหัสผ่าน</label>
+      <input id="loginPassword" type="password" class="w-full border border-outline-variant rounded-md p-3 mb-4 text-sm"/>
+      <button id="loginBtn" class="btn-primary w-full">เข้าสู่ระบบ</button>
+    </div>
+
+    <div id="registerForm" class="hidden">
+      <label class="block text-sm font-medium mb-1">ชื่อผู้ใช้</label>
+      <input id="regUsername" class="w-full border border-outline-variant rounded-md p-3 mb-3 text-sm"/>
+      <label class="block text-sm font-medium mb-1">ชื่อที่ใช้แสดง</label>
+      <input id="regDisplayName" class="w-full border border-outline-variant rounded-md p-3 mb-3 text-sm"/>
+      <label class="block text-sm font-medium mb-1">รหัสผ่าน (อย่างน้อย 6 ตัวอักษร)</label>
+      <input id="regPassword" type="password" class="w-full border border-outline-variant rounded-md p-3 mb-4 text-sm"/>
+      <button id="registerBtn" class="btn-primary w-full">สมัครสมาชิก</button>
+    </div>
+
+    <p id="errorMsg" class="text-error text-sm mt-3 hidden"></p>
+  </div>
+</main>
+
+<script src="assets/js/api.js"></script>
+<script>
+document.getElementById('tabLogin').onclick = () => switchTab('login');
+document.getElementById('tabRegister').onclick = () => switchTab('register');
+
+function switchTab(which) {
+  const isLogin = which === 'login';
+  document.getElementById('loginForm').classList.toggle('hidden', !isLogin);
+  document.getElementById('registerForm').classList.toggle('hidden', isLogin);
+  document.getElementById('tabLogin').className = 'flex-1 py-2 font-semibold ' + (isLogin ? 'text-primary border-b-2 border-primary' : 'text-outline');
+  document.getElementById('tabRegister').className = 'flex-1 py-2 font-semibold ' + (!isLogin ? 'text-primary border-b-2 border-primary' : 'text-outline');
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorMsg');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+
+document.getElementById('loginBtn').onclick = async () => {
+  const username = document.getElementById('loginUsername').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const res = await Api.post('login', { username, password });
+  if (res.ok) {
+    Api.setSession(res.token, res.user);
+    location.href = 'index.html';
+  } else {
+    showError(res.message || 'เข้าสู่ระบบไม่สำเร็จ');
+  }
+};
+
+document.getElementById('registerBtn').onclick = async () => {
+  const username = document.getElementById('regUsername').value.trim();
+  const displayName = document.getElementById('regDisplayName').value.trim();
+  const password = document.getElementById('regPassword').value;
+  const res = await Api.post('register', { username, displayName, password });
+  if (res.ok) {
+    Api.setSession(res.token, res.user);
+    location.href = 'index.html';
+  } else {
+    showError(res.message || 'สมัครสมาชิกไม่สำเร็จ');
+  }
+};
+</script>
+</body>
+</html>

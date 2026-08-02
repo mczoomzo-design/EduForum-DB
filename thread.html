@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>หัวข้อการสนทนา - EduForum</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet"/>
+<script src="assets/js/tailwind-config.js"></script>
+<link rel="stylesheet" href="assets/css/style.css"/>
+</head>
+<body class="text-on-surface">
+
+<header class="bg-primary text-on-primary sticky top-0 z-20">
+  <div class="max-w-[1120px] mx-auto flex items-center gap-4 px-5 py-3">
+    <a href="index.html" class="font-bold text-xl">EduForum</a>
+    <div class="flex-1"></div>
+    <div id="userArea" class="text-sm"></div>
+  </div>
+</header>
+
+<main class="max-w-[800px] mx-auto px-5 py-6">
+  <a href="index.html" class="text-sm text-secondary">&larr; กลับหน้าหลัก</a>
+
+  <div id="loadingState" class="flex justify-center py-10"><div class="spinner"></div></div>
+
+  <article id="threadWrap" class="hidden">
+    <h1 id="threadTitle" class="text-2xl font-bold mt-4 mb-2"></h1>
+    <div id="threadMeta" class="text-sm text-outline flex gap-3 mb-4"></div>
+    <div id="threadContent" class="thread-card p-5 whitespace-pre-wrap leading-relaxed"></div>
+    <div class="flex gap-3 mt-3">
+      <button id="reportThreadBtn" class="text-xs text-error underline">🚩 รายงานกระทู้นี้</button>
+    </div>
+
+    <h3 class="text-lg font-bold mt-8 mb-3" id="commentCountLabel">ความคิดเห็น</h3>
+    <div id="commentsList" class="flex flex-col gap-3 mb-6"></div>
+
+    <div class="thread-card p-4">
+      <textarea id="commentInput" rows="3" class="w-full border border-outline-variant rounded-md p-3 text-sm" placeholder="แสดงความคิดเห็นของคุณ..."></textarea>
+      <div class="flex justify-end mt-2">
+        <button id="submitComment" class="btn-primary">ส่งความคิดเห็น</button>
+      </div>
+    </div>
+  </article>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script src="assets/js/api.js"></script>
+<script>
+const threadId = new URLSearchParams(location.search).get('id');
+
+function renderUserArea() {
+  const user = Api.currentUser();
+  document.getElementById('userArea').innerHTML = user
+    ? `${user.avatar || '🙂'} ${escapeHtml(user.displayName)} <a href="index.html" class="underline ml-2">หน้าหลัก</a>`
+    : `<a href="login.html" class="underline">เข้าสู่ระบบ</a>`;
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+function commentRow(c) {
+  return `<div class="thread-card p-3">
+    <div class="text-sm font-semibold text-on-surface">${escapeHtml(c.authorName)} ${c.authorType === 'guest' ? '<span class="text-xs text-outline">(ผู้เยี่ยมชม)</span>' : ''}</div>
+    <div class="text-sm mt-1 whitespace-pre-wrap">${escapeHtml(c.content)}</div>
+    <div class="text-xs text-outline mt-1">${timeAgo(c.createdAt)}</div>
+  </div>`;
+}
+
+async function loadThread() {
+  const data = await Api.get('getThread', { id: threadId });
+  document.getElementById('loadingState').remove();
+  if (!data.ok) {
+    document.body.insertAdjacentHTML('beforeend', '<p class="text-center text-error py-10">ไม่พบกระทู้นี้</p>');
+    return;
+  }
+  document.getElementById('threadWrap').classList.remove('hidden');
+  document.getElementById('threadTitle').textContent = data.thread.title;
+  document.getElementById('threadMeta').innerHTML = `
+    <span>โดย ${escapeHtml(data.thread.authorName)}</span>
+    <span>${timeAgo(data.thread.createdAt)}</span>
+    <span>👁 ${data.thread.viewCount}</span>`;
+  document.getElementById('threadContent').textContent = data.thread.content;
+  document.getElementById('commentCountLabel').textContent = `ความคิดเห็น (${data.comments.length})`;
+  document.getElementById('commentsList').innerHTML = data.comments.map(commentRow).join('') || '<p class="text-sm text-outline">ยังไม่มีความคิดเห็น เป็นคนแรกเลย!</p>';
+}
+
+document.getElementById('submitComment').onclick = async () => {
+  const content = document.getElementById('commentInput').value.trim();
+  if (!content) return;
+  const guestName = guestNameOrPrompt();
+  const res = await Api.post('createComment', { threadId, content, guestName });
+  if (res.ok) {
+    document.getElementById('commentInput').value = '';
+    loadThread();
+    showToast('ส่งความคิดเห็นแล้ว');
+  } else {
+    showToast(res.message || 'เกิดข้อผิดพลาด');
+  }
+};
+
+document.getElementById('reportThreadBtn').onclick = async () => {
+  const reason = prompt('เหตุผลที่รายงานกระทู้นี้:');
+  if (!reason) return;
+  const reporterName = guestNameOrPrompt() || Api.currentUser().displayName;
+  await Api.post('reportContent', { targetType: 'thread', targetId: threadId, reason, reporterName });
+  showToast('ส่งรายงานแล้ว ขอบคุณที่ช่วยดูแลชุมชน');
+};
+
+renderUserArea();
+loadThread();
+</script>
+</body>
+</html>

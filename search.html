@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>ผลการค้นหา - EduForum</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet"/>
+<script src="assets/js/tailwind-config.js"></script>
+<link rel="stylesheet" href="assets/css/style.css"/>
+</head>
+<body class="text-on-surface">
+
+<header class="bg-primary text-on-primary sticky top-0 z-20">
+  <div class="max-w-[1120px] mx-auto flex items-center gap-4 px-5 py-3">
+    <a href="index.html" class="font-bold text-xl">EduForum</a>
+  </div>
+</header>
+
+<main class="max-w-[800px] mx-auto px-5 py-6">
+  <a href="index.html" class="text-sm text-secondary">&larr; กลับหน้าหลัก</a>
+  <h1 id="queryTitle" class="text-2xl font-bold mt-4 mb-4"></h1>
+  <div id="loadingState" class="flex justify-center py-10"><div class="spinner"></div></div>
+  <div id="threadList" class="flex flex-col gap-3"></div>
+</main>
+
+<script src="assets/js/api.js"></script>
+<script>
+const q = new URLSearchParams(location.search).get('q') || '';
+document.getElementById('queryTitle').textContent = `ผลการค้นหา: "${q}"`;
+
+function threadCard(t) {
+  return `<a href="thread.html?id=${t.threadId}" class="thread-card p-4 block">
+    <h3 class="text-lg font-semibold text-primary mb-1">${escapeHtml(t.title)}</h3>
+    <p class="text-sm text-on-surface-variant mb-2">${escapeHtml(t.excerpt)}...</p>
+    <div class="text-xs text-outline flex gap-3">
+      <span>โดย ${escapeHtml(t.authorName)}</span>
+      <span>${timeAgo(t.createdAt)}</span>
+    </div>
+  </a>`;
+}
+
+async function load() {
+  const data = await Api.get('searchThreads', { q });
+  document.getElementById('loadingState').remove();
+  document.getElementById('threadList').innerHTML = data.threads.map(threadCard).join('') || '<p class="text-sm text-outline">ไม่พบผลลัพธ์</p>';
+}
+load();
+</script>
+</body>
+</html>

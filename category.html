@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>หมวดหมู่ - EduForum</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet"/>
+<script src="assets/js/tailwind-config.js"></script>
+<link rel="stylesheet" href="assets/css/style.css"/>
+</head>
+<body class="text-on-surface">
+
+<header class="bg-primary text-on-primary sticky top-0 z-20">
+  <div class="max-w-[1120px] mx-auto flex items-center gap-4 px-5 py-3">
+    <a href="index.html" class="font-bold text-xl">EduForum</a>
+    <div class="flex-1"></div>
+    <a href="new-post.html" class="bg-secondary text-on-secondary text-sm font-semibold px-4 py-2 rounded-md">+ ตั้งกระทู้ใหม่</a>
+  </div>
+</header>
+
+<main class="max-w-[800px] mx-auto px-5 py-6">
+  <a href="index.html" class="text-sm text-secondary">&larr; กลับหน้าหลัก</a>
+  <h1 id="catTitle" class="text-2xl font-bold mt-4 mb-4"></h1>
+  <div id="loadingState" class="flex justify-center py-10"><div class="spinner"></div></div>
+  <div id="threadList" class="flex flex-col gap-3"></div>
+</main>
+
+<script src="assets/js/api.js"></script>
+<script>
+const categoryId = new URLSearchParams(location.search).get('id');
+
+function threadCard(t) {
+  return `<a href="thread.html?id=${t.threadId}" class="thread-card p-4 block">
+    <h3 class="text-lg font-semibold text-primary mb-1">${escapeHtml(t.title)}</h3>
+    <p class="text-sm text-on-surface-variant mb-2">${escapeHtml(t.excerpt)}...</p>
+    <div class="text-xs text-outline flex gap-3">
+      <span>โดย ${escapeHtml(t.authorName)}</span>
+      <span>${timeAgo(t.createdAt)}</span>
+      <span>👁 ${t.viewCount}</span>
+      <span>💬 ${t.commentCount}</span>
+    </div>
+  </a>`;
+}
+
+async function load() {
+  const [feed, listing] = await Promise.all([
+    Api.get('getFeed'),
+    Api.get('getCategoryThreads', { categoryId })
+  ]);
+  document.getElementById('loadingState').remove();
+  const cat = feed.categories.find(c => c.categoryId === categoryId);
+  document.getElementById('catTitle').textContent = cat ? cat.name : 'หมวดหมู่';
+  document.getElementById('threadList').innerHTML = listing.threads.map(threadCard).join('') || '<p class="text-sm text-outline">ยังไม่มีกระทู้ในหมวดนี้</p>';
+}
+load();
+</script>
+</body>
+</html>

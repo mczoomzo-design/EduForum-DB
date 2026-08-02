@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>สร้างกระทู้ใหม่ - EduForum</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet"/>
+<script src="assets/js/tailwind-config.js"></script>
+<link rel="stylesheet" href="assets/css/style.css"/>
+</head>
+<body class="text-on-surface">
+
+<header class="bg-primary text-on-primary sticky top-0 z-20">
+  <div class="max-w-[1120px] mx-auto flex items-center gap-4 px-5 py-3">
+    <a href="index.html" class="font-bold text-xl">EduForum</a>
+    <div class="flex-1"></div>
+    <div id="userArea" class="text-sm"></div>
+  </div>
+</header>
+
+<main class="max-w-[700px] mx-auto px-5 py-6">
+  <h1 class="text-2xl font-bold mb-6">สร้างกระทู้ใหม่</h1>
+
+  <div id="guestNotice" class="hidden bg-secondary-container text-on-secondary-container text-sm p-3 rounded-md mb-4">
+    คุณกำลังโพสต์แบบไม่ล็อกอิน (ผู้เยี่ยมชม) — <a href="login.html" class="underline">เข้าสู่ระบบ</a> เพื่อโพสต์ด้วยบัญชีของคุณ
+  </div>
+
+  <label class="block text-sm font-medium mb-1">หมวดหมู่</label>
+  <select id="categorySelect" class="w-full border border-outline-variant rounded-md p-3 mb-4 text-sm"></select>
+
+  <label class="block text-sm font-medium mb-1">หัวข้อกระทู้</label>
+  <input id="titleInput" placeholder="พิมพ์หัวข้อกระทู้ที่นี่..." class="w-full border border-outline-variant rounded-md p-3 mb-4 text-sm"/>
+
+  <label class="block text-sm font-medium mb-1">เนื้อหา</label>
+  <textarea id="contentInput" rows="8" placeholder="แบ่งปันความคิดเห็น คำถาม หรือข้อมูลของคุณที่นี่..." class="w-full border border-outline-variant rounded-md p-3 mb-4 text-sm"></textarea>
+
+  <div id="guestNameWrap" class="hidden mb-4">
+    <label class="block text-sm font-medium mb-1">ชื่อที่ใช้แสดง</label>
+    <input id="guestNameInput" class="w-full border border-outline-variant rounded-md p-3 text-sm"/>
+  </div>
+
+  <div class="flex justify-end gap-3">
+    <a href="index.html" class="btn-secondary">ยกเลิก</a>
+    <button id="submitBtn" class="btn-primary">โพสต์กระทู้</button>
+  </div>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script src="assets/js/api.js"></script>
+<script>
+function renderUserArea() {
+  const user = Api.currentUser();
+  document.getElementById('userArea').innerHTML = user
+    ? `${user.avatar || '🙂'} ${escapeHtml(user.displayName)}`
+    : `<a href="login.html" class="underline">เข้าสู่ระบบ</a>`;
+  if (!user) {
+    document.getElementById('guestNotice').classList.remove('hidden');
+    document.getElementById('guestNameWrap').classList.remove('hidden');
+    document.getElementById('guestNameInput').value = localStorage.getItem('eduforum_guest_name') || '';
+  }
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+async function loadCategories() {
+  const data = await Api.get('getCategories');
+  document.getElementById('categorySelect').innerHTML = data.categories
+    .map(c => `<option value="${c.categoryId}">${escapeHtml(c.name)}</option>`).join('');
+}
+
+document.getElementById('submitBtn').onclick = async () => {
+  const title = document.getElementById('titleInput').value.trim();
+  const content = document.getElementById('contentInput').value.trim();
+  const categoryId = document.getElementById('categorySelect').value;
+  const guestName = document.getElementById('guestNameInput').value.trim();
+  if (!Api.currentUser() && guestName) localStorage.setItem('eduforum_guest_name', guestName);
+
+  if (!title || !content) { showToast('กรุณากรอกหัวข้อและเนื้อหา'); return; }
+
+  const res = await Api.post('createThread', { title, content, categoryId, guestName });
+  if (res.ok) {
+    location.href = 'thread.html?id=' + res.threadId;
+  } else {
+    showToast(res.message || 'เกิดข้อผิดพลาด');
+  }
+};
+
+renderUserArea();
+loadCategories();
+</script>
+</body>
+</html>
